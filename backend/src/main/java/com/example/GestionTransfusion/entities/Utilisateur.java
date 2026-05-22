@@ -1,30 +1,34 @@
 package com.example.GestionTransfusion.entities;
 
 import jakarta.persistence.*;
-import lombok.*;
+import lombok.Data;
 
 @Entity
 @Table(name = "utilisateurs")
 @Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class Utilisateur {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false)
-    private String nom;
-
-    @Column(unique = true, nullable = false)
+    @Column(nullable = false, unique = true)
     private String email;
 
     @Column(nullable = false)
     private String password;
 
+    private String nom;
+
+    @Column(name = "is_archived")
+    private boolean isArchived = false;
+
     private String role;
 
-    // Attribut de sécurité (archive au lieu de suppression)
-    private boolean isArchived = false;
+
+    private String hopital;
+    private String service;
+
+    private String telephone;
+
 }

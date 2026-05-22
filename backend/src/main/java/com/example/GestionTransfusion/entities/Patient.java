@@ -4,11 +4,17 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDate;
 
+import org.hibernate.annotations.NotFound;
+import org.hibernate.annotations.NotFoundAction;
+// 💡 NOUVEL IMPORT POUR L'ASTUCE
+import org.hibernate.annotations.DynamicUpdate;
+
 @Entity
 @Table(name = "patients")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@DynamicUpdate // 💡 LA MAGIE EST ICI : Ne met à jour que les champs modifiés !
 public class Patient {
 
     @Id
@@ -21,18 +27,24 @@ public class Patient {
     @Column(nullable = false)
     private String prenom;
 
-    // Le numéro de dossier médical ou la CIN pour l'identifier formellement
     @Column(unique = true, nullable = false)
     private String cin;
 
     @Column(nullable = false)
     private LocalDate dateNaissance;
 
-    // Crucial pour vérifier la compatibilité lors de la transfusion
     @Column(nullable = false, length = 3)
     private String groupeSanguin;
 
-    // Optionnel : un champ pour noter des allergies ou des antécédents médicaux
     @Column(columnDefinition = "TEXT")
     private String antecedentsMedicaux;
+
+    @Column(nullable = false)
+    private boolean actif = true;
+
+    // Le bouclier anti-plantage en lecture
+    @ManyToOne
+    @JoinColumn(name = "medecin_id", nullable = true)
+    @NotFound(action = NotFoundAction.IGNORE)
+    private Utilisateur medecin;
 }

@@ -1,9 +1,9 @@
 package com.example.GestionTransfusion.services;
 
 import com.example.GestionTransfusion.entities.PocheSang;
-import com.example.GestionTransfusion.repositories.PocheSangRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import com.example.GestionTransfusion.repositories.PocheSangRepository;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -32,4 +32,5 @@ public class PocheSangService {
         // Si la date d'expiration est avant (isBefore) aujourd'hui, c'est périmé
         return poche.getDateExpiration().isBefore(aujourdHui);
     }
+
 }

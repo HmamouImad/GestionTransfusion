@@ -20,18 +20,25 @@ public class PocheSang {
     private String codeBarre;
 
     @Column(nullable = false)
+    private String groupeSanguin;
+
+    // 💡 L'ATTRIBUT MAGIQUE EST LÀ : Il va enfin stocker le type de produit !
+    @Column(nullable = false)
+    private String typeProduit;
+
+    @Column(nullable = false)
     private LocalDate datePrelevement;
 
     // Le sang a une durée de vie limitée (généralement 42 jours pour les globules rouges)
     @Column(nullable = false)
     private LocalDate dateExpiration;
 
-    // Ex: "EN_STOCK", "TRANSFUSEE", "JOUETEE_PERIMEE"
+    // Ex: "DISPONIBLE", "TRANSFUSEE", "JETEE_PERIMEE"
     @Column(nullable = false)
     private String statut;
 
-    // Relation : Plusieurs poches peuvent appartenir à un même donneur (au fil des années)
+    // On rend le donneur optionnel (nullable = true) pour ne pas bloquer le frigo
     @ManyToOne
-    @JoinColumn(name = "donneur_id", nullable = false)
+    @JoinColumn(name = "donneur_id", nullable = true)
     private Donneur donneur;
 }

@@ -18,9 +18,21 @@ public class PatientService {
         return patientRepository.save(patient);
     }
 
-    // Lister tous les patients
+    // MODIFIÉ : Ne lister que les patients dont "actif" est à "true"
     public List<Patient> listerPatients() {
-        return patientRepository.findAll();
+        return patientRepository.findByActifTrue();
     }
-     
+
+    // MODIFIÉ : Désactiver le patient au lieu de le supprimer de la base
+    public void supprimerPatient(Long id) {
+        // On récupère le patient
+        Patient patient = patientRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Patient introuvable avec l'ID : " + id));
+
+        // On le cache
+        patient.setActif(false);
+
+        // On sauvegarde le changement
+        patientRepository.save(patient);
+    }
 }
