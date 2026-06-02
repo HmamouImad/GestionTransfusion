@@ -1,5 +1,5 @@
 import React from 'react';
-import { Box, Drawer, List, ListItem, ListItemIcon, ListItemText, Typography, Divider, Avatar } from '@mui/material';
+import { Box, Drawer, List, ListItem, ListItemIcon, ListItemText, Typography, Divider, Avatar, ListItemButton } from '@mui/material';
 import { useNavigate, useLocation } from 'react-router-dom';
 
 // Import des icônes
@@ -24,7 +24,6 @@ function MenuNavigation() {
 
   // LA VRAIE LOGIQUE MÉTIER
   const toutesLesPages = [
-    // ESPACE DIRECTION & GESTION ---
     {
       text: 'Tableau de bord',
       icon: <DashboardIcon />,
@@ -53,11 +52,8 @@ function MenuNavigation() {
       text: 'Audit & Sécurité',
       icon: <SecurityIcon />,
       path: '/audit-securite',
-      // 💡 CORRECTION : L'Admin est retiré, cet onglet est exclusif au SUPER_ADMIN
       rolesAutorises: ['SUPER_ADMIN']
     },
-
-    // ESPACE MÉDICAL ---
     {
       text: 'Mes Patients',
       icon: <PersonAddIcon />,
@@ -88,89 +84,92 @@ function MenuNavigation() {
         [`& .MuiDrawer-paper`]: {
           width: largeurMenu,
           boxSizing: 'border-box',
-          backgroundColor: '#2c3e50',
+          backgroundColor: '#1e2b3c', // 🎨 Un bleu nuit un peu plus doux
           color: 'white',
           display: 'flex',
-          flexDirection: 'column'
+          flexDirection: 'column',
+          borderRight: 'none', // Enlève la bordure dure
+          boxShadow: '4px 0 15px rgba(0,0,0,0.05)' // ☁️ Ajoute une légère ombre portée
         },
       }}
     >
-      <Box sx={{ p: 3, display: 'flex', flexDirection: 'column', alignItems: 'center', backgroundColor: '#1a252f' }}>
-        <Avatar sx={{ bgcolor: '#e74c3c', width: 60, height: 60, mb: 2, boxShadow: 3 }}>
+      <Box sx={{ p: 4, display: 'flex', flexDirection: 'column', alignItems: 'center', backgroundColor: '#151f2b' }}>
+        <Avatar sx={{ bgcolor: '#e74c3c', width: 65, height: 65, mb: 2, boxShadow: '0 4px 10px rgba(231, 76, 60, 0.4)' }}>
           <AdminPanelSettingsIcon fontSize="large" />
         </Avatar>
-        <Typography variant="h6" fontWeight="bold" align="center">
+        <Typography variant="h6" fontWeight="800" align="center" letterSpacing={0.5}>
           {utilisateur.nom}
         </Typography>
-        <Typography variant="body2" color="#bdc3c7" sx={{ fontWeight: 'bold' }}>
+        <Typography variant="caption" sx={{ fontWeight: 'bold', backgroundColor: 'rgba(255,255,255,0.1)', px: 2, py: 0.5, borderRadius: 5, mt: 1, letterSpacing: 1 }}>
           {utilisateur.role}
         </Typography>
       </Box>
 
-      <Divider sx={{ backgroundColor: '#34495e' }} />
-
-      <List sx={{ flexGrow: 1, pt: 2 }}>
+      <List sx={{ flexGrow: 1, pt: 3, px: 2 }}>
         {menuItemsAffiches.map((item) => {
           const isSelected = location.pathname === item.path;
           return (
-             <ListItem
-              button
-              key={item.text}
-              onClick={() => navigate(item.path)}
-              sx={{
-                mb: 1,
-                mx: 1,
-                borderRadius: '8px',
-                backgroundColor: isSelected ? '#3498db' : 'transparent',
-                '&:hover': {
-                  backgroundColor: isSelected ? '#2980b9' : '#34495e',
-                }
-              }}
-            >
-              <ListItemIcon sx={{ color: 'white', minWidth: '40px' }}>
-                {item.icon}
-              </ListItemIcon>
-              <ListItemText primary={<Typography fontWeight={isSelected ? "bold" : "normal"}>{item.text}</Typography>} />
+             <ListItem key={item.text} disablePadding sx={{ mb: 1 }}>
+               <ListItemButton
+                onClick={() => navigate(item.path)}
+                sx={{
+                  borderRadius: '12px', // 🔵 Arrondis parfaits
+                  backgroundColor: isSelected ? 'rgba(52, 152, 219, 0.15)' : 'transparent', // Fond très subtil si actif
+                  borderLeft: isSelected ? '4px solid #3498db' : '4px solid transparent', // 🎨 Ligne de sélection élégante à gauche
+                  '&:hover': {
+                    backgroundColor: isSelected ? 'rgba(52, 152, 219, 0.25)' : 'rgba(255, 255, 255, 0.05)',
+                  },
+                  transition: 'all 0.2s ease-in-out'
+                }}
+              >
+                <ListItemIcon sx={{ color: isSelected ? '#3498db' : '#aab7c4', minWidth: '45px' }}>
+                  {item.icon}
+                </ListItemIcon>
+                <ListItemText
+                  primary={<Typography fontWeight={isSelected ? "bold" : "500"} color={isSelected ? "white" : "#aab7c4"}>{item.text}</Typography>}
+                />
+              </ListItemButton>
             </ListItem>
           );
         })}
       </List>
 
-      <Divider sx={{ backgroundColor: '#34495e' }} />
+      <Divider sx={{ backgroundColor: 'rgba(255,255,255,0.05)', mx: 2 }} />
 
-      <List sx={{ pb: 2 }}>
-        <ListItem
-          button
-          onClick={() => navigate('/mon-profil')}
-          sx={{
-            mb: 1,
-            mx: 1,
-            borderRadius: '8px',
-            backgroundColor: location.pathname === '/mon-profil' ? '#3498db' : 'transparent',
-            '&:hover': { backgroundColor: location.pathname === '/mon-profil' ? '#2980b9' : '#34495e' },
-            transition: '0.3s'
-          }}
-        >
-          <ListItemIcon sx={{ color: 'white', minWidth: '40px' }}>
-            <AccountCircleIcon />
-          </ListItemIcon>
-          <ListItemText primary={<Typography fontWeight={location.pathname === '/mon-profil' ? "bold" : "normal"}>Mon Profil</Typography>} />
+      <List sx={{ pb: 3, px: 2 }}>
+        <ListItem disablePadding sx={{ mb: 1 }}>
+          <ListItemButton
+            onClick={() => navigate('/mon-profil')}
+            sx={{
+              borderRadius: '12px',
+              backgroundColor: location.pathname === '/mon-profil' ? 'rgba(52, 152, 219, 0.15)' : 'transparent',
+              borderLeft: location.pathname === '/mon-profil' ? '4px solid #3498db' : '4px solid transparent',
+              '&:hover': { backgroundColor: 'rgba(255, 255, 255, 0.05)' },
+              transition: '0.2s'
+            }}
+          >
+            <ListItemIcon sx={{ color: location.pathname === '/mon-profil' ? '#3498db' : '#aab7c4', minWidth: '45px' }}>
+              <AccountCircleIcon />
+            </ListItemIcon>
+            <ListItemText primary={<Typography fontWeight={location.pathname === '/mon-profil' ? "bold" : "500"} color={location.pathname === '/mon-profil' ? "white" : "#aab7c4"}>Mon Profil</Typography>} />
+          </ListItemButton>
         </ListItem>
 
-        <ListItem
-          button
-          onClick={handleDeconnexion}
-          sx={{
-            mx: 1,
-            borderRadius: '8px',
-            '&:hover': { backgroundColor: '#c0392b' },
-            transition: '0.3s'
-          }}
-        >
-          <ListItemIcon sx={{ color: 'white', minWidth: '40px' }}>
-            <LogoutIcon />
-          </ListItemIcon>
-          <ListItemText primary={<Typography fontWeight="bold">Se déconnecter</Typography>} />
+        <ListItem disablePadding>
+          <ListItemButton
+            onClick={handleDeconnexion}
+            sx={{
+              borderRadius: '12px',
+              borderLeft: '4px solid transparent',
+              '&:hover': { backgroundColor: 'rgba(231, 76, 60, 0.1)', '& .MuiListItemIcon-root, & .MuiTypography-root': { color: '#e74c3c' } },
+              transition: '0.2s'
+            }}
+          >
+            <ListItemIcon sx={{ color: '#aab7c4', minWidth: '45px', transition: '0.2s' }}>
+              <LogoutIcon />
+            </ListItemIcon>
+            <ListItemText primary={<Typography fontWeight="500" color="#aab7c4" sx={{ transition: '0.2s' }}>Se déconnecter</Typography>} />
+          </ListItemButton>
         </ListItem>
       </List>
     </Drawer>

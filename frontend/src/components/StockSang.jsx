@@ -2,8 +2,11 @@ import React, { useState, useEffect } from 'react';
 import {
   Box, Typography, Paper, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Button, Chip, Dialog, DialogTitle, DialogContent, DialogActions, TextField,
-  MenuItem, FormControl, InputLabel, Select, Tabs, Tab, TablePagination, Stack
+  MenuItem, FormControl, InputLabel, Select, Tabs, Tab, TablePagination, Stack,
+  Snackbar, Alert, Avatar
 } from '@mui/material';
+
+// Icônes
 import AddIcon from '@mui/icons-material/Add';
 import InvertColorsIcon from '@mui/icons-material/InvertColors';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
@@ -16,6 +19,9 @@ function StockSang() {
 
   const [page, setPage] = useState(0);
   const [lignesParPage, setLignesParPage] = useState(5);
+
+  // 💡 NOUVEAU : État pour gérer les notifications
+  const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
 
   const utilisateurConnecte = JSON.parse(localStorage.getItem('utilisateur')) || {};
 
@@ -44,6 +50,11 @@ function StockSang() {
   useEffect(() => {
     chargerStock();
   }, []);
+
+  const handleCloseToast = (event, reason) => {
+    if (reason === 'clickaway') return;
+    setToast({ ...toast, open: false });
+  };
 
   const handleOpen = () => {
     const randomCode = 'PCH-' + Math.floor(Math.random() * 1000000);
@@ -87,23 +98,28 @@ function StockSang() {
     })
     .then(response => {
       if (response.ok) {
+        setToast({ open: true, message: 'Nouvelle poche ajoutée au stock avec succès.', severity: 'success' });
         chargerStock();
         handleClose();
       } else {
-        alert("❌ Erreur lors de l'ajout de la poche.");
+        setToast({ open: true, message: "Erreur lors de l'ajout de la poche.", severity: 'error' });
       }
     })
-    .catch(error => console.error("Erreur API :", error));
+    .catch(error => {
+      console.error("Erreur API :", error);
+      setToast({ open: true, message: "Impossible de contacter le serveur.", severity: 'error' });
+    });
   };
 
-  const getColorExpiration = (dateExp) => {
+  // 💡 NOUVEAU : Styles pastel pour l'expiration
+  const getExpirationStyle = (dateExp) => {
     const aujourdHui = new Date();
     const expiration = new Date(dateExp);
     const differenceJours = (expiration - aujourdHui) / (1000 * 3600 * 24);
 
-    if (differenceJours < 0) return 'error';
-    if (differenceJours <= 7) return 'warning';
-    return 'success';
+    if (differenceJours < 0) return { bgcolor: '#fee2e2', color: '#b91c1c', label: 'Périmé' };
+    if (differenceJours <= 7) return { bgcolor: '#fef3c7', color: '#d97706', label: 'Bientôt périmé' };
+    return { bgcolor: '#d1fae5', color: '#059669', label: 'Valide' };
   };
 
   const handleTabChange = (event, newValue) => {
@@ -124,103 +140,126 @@ function StockSang() {
   const pochesAffichees = pochesFiltrees.slice(page * lignesParPage, page * lignesParPage + lignesParPage);
 
   return (
-    <Box sx={{ mt: 4 }}>
-      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-        <Typography variant="h5" color="#2c3e50" fontWeight="bold" sx={{ display: 'flex', alignItems: 'center' }}>
-          <InvertColorsIcon sx={{ color: '#c0392b', mr: 1, fontSize: 30 }} />
-          Gestion du Stock de Sang
-        </Typography>
+    <Box sx={{ mt: 2, mb: 5 }}>
+
+      {/* En-tête */}
+      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
+        <Box sx={{ display: 'flex', alignItems: 'center' }}>
+          <Avatar sx={{ bgcolor: '#fee2e2', color: '#ef4444', width: 48, height: 48, mr: 2 }}>
+            <InvertColorsIcon />
+          </Avatar>
+          <Box>
+            <Typography variant="h5" color="#111827" fontWeight="800">
+              Gestion du Stock de Sang
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Supervision des poches disponibles et contrôle des péremptions.
+            </Typography>
+          </Box>
+        </Box>
 
         {utilisateurConnecte.role === 'GESTIONNAIRE' && (
           <Button
             variant="contained"
-            color="error"
             startIcon={<AddIcon />}
             onClick={handleOpen}
-            sx={{ fontWeight: 'bold' }}
+            sx={{ fontWeight: 'bold', bgcolor: '#ef4444', '&:hover': { bgcolor: '#dc2626' }, borderRadius: 2 }}
           >
             Nouvelle Poche
           </Button>
         )}
       </Box>
 
-      <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
-        <Tabs value={tabValue} onChange={handleTabChange} textColor="primary" indicatorColor="primary">
-          <Tab label="❄️ Frigo Actuel (En Stock)" sx={{ fontWeight: 'bold' }} />
+      {/* Onglets */}
+      <Paper variant="outlined" sx={{ mb: 4, backgroundColor: '#ffffff', borderRadius: 2 }}>
+        <Tabs value={tabValue} onChange={handleTabChange} indicatorColor="primary" textColor="primary" variant="fullWidth">
+          <Tab label={`❄️ Frigo Actuel (${poches.filter(p => p.statut === 'EN_STOCK').length})`} sx={{ fontWeight: 'bold' }} />
           <Tab label="🗄️ Historique Complet" sx={{ fontWeight: 'bold' }} />
         </Tabs>
-      </Box>
+      </Paper>
 
-      <Paper elevation={3}>
+      {/* Tableau Principal */}
+      <Paper variant="outlined" sx={{ borderRadius: 2 }}>
         <TableContainer>
           <Table sx={{ minWidth: 800 }}>
-            <TableHead sx={{ backgroundColor: '#ecf0f1' }}>
+            <TableHead sx={{ backgroundColor: '#f9fafb' }}>
               <TableRow>
-                <TableCell sx={{ fontWeight: 'bold' }}>Code-Barres</TableCell>
-                <TableCell sx={{ fontWeight: 'bold', textAlign: 'center' }}>Groupe Sanguin</TableCell>
-                <TableCell sx={{ fontWeight: 'bold' }}>Type de Produit</TableCell>
-                <TableCell sx={{ fontWeight: 'bold' }}>Date Prélèvement</TableCell>
-                <TableCell sx={{ fontWeight: 'bold' }}>Date Expiration</TableCell>
-                <TableCell sx={{ fontWeight: 'bold' }}>Statut</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', color: '#4b5563' }}>Code-Barres</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', color: '#4b5563', textAlign: 'center' }}>Groupe</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', color: '#4b5563' }}>Produit Sanguin</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', color: '#4b5563' }}>Prélèvement</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', color: '#4b5563' }}>Expiration</TableCell>
+                <TableCell sx={{ fontWeight: 'bold', color: '#4b5563', textAlign: 'center' }}>Statut</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
               {pochesAffichees.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={6} align="center" sx={{ py: 5, color: 'text.secondary' }}>
-                    {tabValue === 0 ? "Le frigo est actuellement vide." : "Aucune poche dans l'historique."}
+                  <TableCell colSpan={6} align="center" sx={{ py: 5, color: 'text.secondary', fontStyle: 'italic' }}>
+                    {tabValue === 0 ? "Le frigo est actuellement vide. Aucun produit en stock." : "Aucune poche dans l'historique."}
                   </TableCell>
                 </TableRow>
               ) : (
-                pochesAffichees.map((poche) => (
-                  <TableRow key={poche.id} hover>
-                    <TableCell sx={{ fontFamily: 'monospace', fontWeight: 'bold', fontSize: '1.1rem' }}>
-                      {poche.codeBarre}
-                    </TableCell>
+                pochesAffichees.map((poche) => {
+                  const styleExpiration = getExpirationStyle(poche.dateExpiration);
 
-                    {/* NOUVEAU DESIGN : Un beau badge rouge pour le groupe sanguin */}
-                    <TableCell align="center">
-                      <Chip
-                        icon={<BloodtypeIcon style={{ color: 'white' }} />}
-                        label={poche.groupeSanguin}
-                        sx={{
-                          backgroundColor: '#e74c3c',
-                          color: 'white',
-                          fontWeight: '900',
-                          fontSize: '1rem',
-                          borderRadius: '8px',
-                          boxShadow: '0 2px 5px rgba(231, 76, 60, 0.4)'
-                        }}
-                      />
-                    </TableCell>
+                  return (
+                    <TableRow key={poche.id} hover>
+                      <TableCell sx={{ fontFamily: 'monospace', fontWeight: 'bold', color: '#6b7280' }}>
+                        {poche.codeBarre}
+                      </TableCell>
 
-                    <TableCell>
-                       <Typography variant="body2" fontWeight="bold" color={poche.typeProduit ? "#2c3e50" : "textSecondary"}>
-                          {poche.typeProduit || "❌ Donnée manquante (Voir BDD)"}
-                       </Typography>
-                    </TableCell>
-
-                    <TableCell fontWeight="bold">{poche.datePrelevement}</TableCell>
-
-                    <TableCell>
-                      <Chip
-                          label={poche.dateExpiration}
-                          color={getColorExpiration(poche.dateExpiration)}
+                      <TableCell align="center">
+                        <Chip
+                          label={poche.groupeSanguin}
                           size="small"
-                          sx={{ fontWeight: 'bold', borderRadius: '4px' }}
-                      />
-                    </TableCell>
+                          sx={{
+                            backgroundColor: '#fee2e2',
+                            color: '#ef4444',
+                            fontWeight: 'bold',
+                            borderRadius: 1.5,
+                            border: '1px solid #fca5a5'
+                          }}
+                        />
+                      </TableCell>
 
-                    <TableCell>
-                      <Chip
-                        label={poche.statut === 'EN_STOCK' ? 'DISPONIBLE' : poche.statut}
-                        color={poche.statut === 'EN_STOCK' ? 'primary' : 'default'}
-                        size="small"
-                        sx={{ fontWeight: 'bold' }}
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))
+                      <TableCell>
+                         <Typography variant="body2" fontWeight="bold" color="#111827">
+                            {poche.typeProduit || "❌ Non spécifié"}
+                         </Typography>
+                      </TableCell>
+
+                      <TableCell sx={{ color: '#374151', fontWeight: '500' }}>
+                        {poche.datePrelevement}
+                      </TableCell>
+
+                      <TableCell>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+                          <Typography variant="body2" fontWeight="bold" sx={{ color: styleExpiration.color }}>
+                            {poche.dateExpiration}
+                          </Typography>
+                          <Chip
+                            label={styleExpiration.label}
+                            size="small"
+                            sx={{ mt: 0.5, bgcolor: styleExpiration.bgcolor, color: styleExpiration.color, fontWeight: 'bold', fontSize: '0.7rem', height: '20px' }}
+                          />
+                        </Box>
+                      </TableCell>
+
+                      <TableCell align="center">
+                        <Chip
+                          label={poche.statut === 'EN_STOCK' ? 'DISPONIBLE' : poche.statut}
+                          size="small"
+                          sx={{
+                            fontWeight: 'bold',
+                            bgcolor: poche.statut === 'EN_STOCK' ? '#eff6ff' : '#f3f4f6',
+                            color: poche.statut === 'EN_STOCK' ? '#2563eb' : '#4b5563'
+                          }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
               )}
             </TableBody>
           </Table>
@@ -234,42 +273,93 @@ function StockSang() {
           page={page}
           onPageChange={handleChangePage}
           onRowsPerPageChange={handleChangeLignesParPage}
-          labelRowsPerPage="Poches par page :"
+          labelRowsPerPage="Lignes par page :"
         />
       </Paper>
 
-      <Dialog open={openModal} onClose={handleClose} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 'bold', color: '#c0392b', display: 'flex', alignItems: 'center' }}>
-          <AddIcon sx={{ mr: 1 }} /> Ajouter un don au stock
+      {/* Modale d'ajout */}
+      <Dialog open={openModal} onClose={handleClose} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 3 } }}>
+        <DialogTitle sx={{ fontWeight: '800', color: '#111827', display: 'flex', alignItems: 'center', pb: 2 }}>
+          <AddIcon sx={{ mr: 1, color: '#ef4444' }} />
+          Enregistrer un nouveau don
         </DialogTitle>
-        <DialogContent dividers>
+        <DialogContent dividers sx={{ p: 3 }}>
           <Box component="form" sx={{ display: 'flex', flexDirection: 'column', gap: 3, mt: 1 }}>
-            <TextField label="Code-Barres de la poche" fullWidth variant="outlined" value={nouvellePoche.codeBarre} onChange={(e) => setNouvellePoche({ ...nouvellePoche, codeBarre: e.target.value })} />
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-              <FormControl fullWidth>
+
+            <TextField
+              label="Code-Barres d'identification"
+              fullWidth
+              variant="outlined"
+              value={nouvellePoche.codeBarre}
+              onChange={(e) => setNouvellePoche({ ...nouvellePoche, codeBarre: e.target.value })}
+              sx={{ '& .MuiOutlinedInput-root': { fontWeight: 'bold', fontFamily: 'monospace' } }}
+            />
+
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
+              <FormControl fullWidth variant="outlined">
                 <InputLabel>Groupe Sanguin</InputLabel>
-                <Select value={nouvellePoche.groupeSanguin} label="Groupe Sanguin" onChange={(e) => setNouvellePoche({ ...nouvellePoche, groupeSanguin: e.target.value })} sx={{ fontWeight: 'bold', color: '#c0392b' }}>
-                  {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(g => (<MenuItem key={g} value={g}>{g}</MenuItem>))}
+                <Select
+                  value={nouvellePoche.groupeSanguin}
+                  label="Groupe Sanguin"
+                  onChange={(e) => setNouvellePoche({ ...nouvellePoche, groupeSanguin: e.target.value })}
+                  sx={{ fontWeight: 'bold', color: '#ef4444' }}
+                >
+                  {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'].map(g => (<MenuItem key={g} value={g} sx={{ fontWeight: 'bold' }}>{g}</MenuItem>))}
                 </Select>
               </FormControl>
-              <FormControl fullWidth>
+
+              <FormControl fullWidth variant="outlined">
                 <InputLabel>Type de Produit</InputLabel>
-                <Select value={nouvellePoche.typeProduit} label="Type de Produit" onChange={(e) => setNouvellePoche({ ...nouvellePoche, typeProduit: e.target.value })} sx={{ fontWeight: 'bold' }}>
+                <Select
+                  value={nouvellePoche.typeProduit}
+                  label="Type de Produit"
+                  onChange={(e) => setNouvellePoche({ ...nouvellePoche, typeProduit: e.target.value })}
+                  sx={{ fontWeight: 'bold' }}
+                >
                   {['Sang total', 'Concentré de globules rouges (CGR)', 'Plasma', 'Plaquettes'].map(produit => (<MenuItem key={produit} value={produit}>{produit}</MenuItem>))}
                 </Select>
               </FormControl>
             </Stack>
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-               <TextField label="Date du prélèvement" type="date" fullWidth InputLabelProps={{ shrink: true }} value={nouvellePoche.datePrelevement} onChange={(e) => setNouvellePoche({ ...nouvellePoche, datePrelevement: e.target.value })} />
-              <TextField label="Expiration (Calcul Automatique)" fullWidth disabled value={calculerDateExpiration(nouvellePoche.datePrelevement, nouvellePoche.typeProduit)} InputProps={{ startAdornment: <CalendarMonthIcon color="action" sx={{ mr: 1 }} />, sx: { fontWeight: 'bold', color: 'error.main' } }} />
+
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
+               <TextField
+                 label="Date de prélèvement"
+                 type="date"
+                 fullWidth
+                 InputLabelProps={{ shrink: true }}
+                 value={nouvellePoche.datePrelevement}
+                 onChange={(e) => setNouvellePoche({ ...nouvellePoche, datePrelevement: e.target.value })}
+               />
+              <TextField
+                label="Date d'expiration"
+                fullWidth
+                disabled
+                value={calculerDateExpiration(nouvellePoche.datePrelevement, nouvellePoche.typeProduit)}
+                InputProps={{
+                  startAdornment: <CalendarMonthIcon sx={{ mr: 1, color: '#ef4444' }} />,
+                  sx: { fontWeight: 'bold', bgcolor: '#f9fafb' }
+                }}
+                helperText="Calculée automatiquement selon le produit"
+              />
             </Stack>
+
           </Box>
         </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={handleClose} color="inherit">Annuler</Button>
-          <Button onClick={handleAjouterPoche} variant="contained" color="error" disabled={!nouvellePoche.codeBarre}>Enregistrer la poche</Button>
+        <DialogActions sx={{ p: 2.5, bgcolor: '#f9fafb' }}>
+          <Button onClick={handleClose} color="inherit" sx={{ fontWeight: 'bold' }}>Annuler</Button>
+          <Button onClick={handleAjouterPoche} variant="contained" disabled={!nouvellePoche.codeBarre} sx={{ bgcolor: '#ef4444', '&:hover': { bgcolor: '#dc2626' }, fontWeight: 'bold', px: 3 }}>
+            Ajouter au stock
+          </Button>
         </DialogActions>
       </Dialog>
+
+      {/* Notifications */}
+      <Snackbar open={toast.open} autoHideDuration={4000} onClose={handleCloseToast} anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}>
+        <Alert onClose={handleCloseToast} severity={toast.severity} sx={{ width: '100%', fontWeight: 'bold', borderRadius: 2 }}>
+          {toast.message}
+        </Alert>
+      </Snackbar>
+
     </Box>
   );
 }

@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import {
   Box, Typography, Paper, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, Button, Chip, CircularProgress, Tooltip, Tabs, Tab, IconButton
+  TableHead, TableRow, Button, Chip, CircularProgress, Tooltip, Tabs, Tab, IconButton,
+  Snackbar, Alert, TextField, InputAdornment, Avatar
 } from '@mui/material';
 
 // 📦 Import des icônes
@@ -12,7 +13,8 @@ import LocalHospitalIcon from '@mui/icons-material/LocalHospital';
 import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import HistoryIcon from '@mui/icons-material/History';
 import AccessTimeIcon from '@mui/icons-material/AccessTime';
-import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf'; // 💡 Icône PDF
+import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
+import SearchIcon from '@mui/icons-material/Search';
 
 // 📄 Imports pour le PDF
 import jsPDF from 'jspdf';
@@ -22,6 +24,9 @@ function ValidationDemandes() {
   const [toutesDemandes, setToutesDemandes] = useState([]);
   const [chargement, setChargement] = useState(true);
   const [tabIndex, setTabIndex] = useState(0);
+
+  const [toast, setToast] = useState({ open: false, message: '', severity: 'success' });
+  const [termeRecherche, setTermeRecherche] = useState('');
 
   const utilisateurConnecte = JSON.parse(localStorage.getItem('utilisateur')) || {};
 
@@ -67,6 +72,11 @@ function ValidationDemandes() {
       });
   };
 
+  const handleCloseToast = (event, reason) => {
+    if (reason === 'clickaway') return;
+    setToast({ ...toast, open: false });
+  };
+
   const gererStatutDemande = (id, nouveauStatut) => {
     const statutSecurise = encodeURIComponent(nouveauStatut);
 
@@ -78,39 +88,36 @@ function ValidationDemandes() {
         setToutesDemandes(prevDemandes =>
           prevDemandes.map(d => d.id === id ? { ...d, statut: nouveauStatut } : d)
         );
-        alert(`🎯 Décision enregistrée : Demande #${id} ${nouveauStatut}`);
+        setToast({ open: true, message: `Décision enregistrée : Demande #${id} ${nouveauStatut}`, severity: 'success' });
       } else {
         const errorText = await response.text();
-        alert(`❌ Impossible de valider :\nLe serveur Java a répondu : ${errorText || "Erreur interne"}`);
+        setToast({ open: true, message: `Impossible de valider : ${errorText || "Erreur interne"}`, severity: 'error' });
       }
     })
     .catch(error => {
       console.error("Erreur lors de la mise à jour :", error);
-      alert("❌ Erreur de communication avec le serveur.");
+      setToast({ open: true, message: "Erreur de communication avec le serveur.", severity: 'error' });
     });
   };
 
-  // 📄 FONCTION PDF POUR LE GESTIONNAIRE (Bon de Délivrance Sanguine)
   const genererBonDélivrance = (demande) => {
     const doc = new jsPDF();
     const dateGeneration = new Date().toLocaleString();
 
-    // En-tête officiel du CTS
     doc.setFontSize(18);
     doc.setTextColor(192, 57, 43);
     doc.text("CHU HASSAN II - FÈS", 105, 20, { align: 'center' });
 
     doc.setFontSize(14);
-    doc.setTextColor(41, 128, 185);
+    doc.setTextColor(37, 99, 235);
     doc.text("CENTRE DE TRANSFUSION SANGUINE (CTS)", 105, 30, { align: 'center' });
 
     doc.setFontSize(16);
-    doc.setTextColor(44, 62, 80);
+    doc.setTextColor(17, 24, 39);
     doc.setFont(undefined, 'bold');
     doc.text("BON DE DÉLIVRANCE & TRANSFUSION SANGUINE", 105, 45, { align: 'center' });
     doc.setFont(undefined, 'normal');
 
-    // Informations Patient & Poche
     autoTable(doc, {
       startY: 55,
       head: [['Détails du Patient', 'Informations du Produit Sanguin']],
@@ -121,39 +128,35 @@ function ValidationDemandes() {
         [`Médecin Prescripteur : ${demande.medecinNom}`, `N° Dossier Demande : REF-${demande.id}`],
       ],
       theme: 'grid',
-      headStyles: { fillColor: [44, 62, 80] },
+      headStyles: { fillColor: [37, 99, 235] },
       styles: { fontSize: 11, cellPadding: 5 }
     });
 
-    // Bloc de Signatures
     const finalY = doc.lastAutoTable.finalY + 20;
 
     doc.setFontSize(11);
     doc.setTextColor(0, 0, 0);
     doc.text(`Édité le : ${dateGeneration}`, 20, finalY);
 
-    // Cadres de signature
     doc.rect(20, finalY + 10, 75, 40);
     doc.text("Cachet et Signature du CTS :", 25, finalY + 17);
 
     doc.rect(115, finalY + 10, 75, 40);
     doc.text("Signature Réceptionnaire (Service) :", 120, finalY + 17);
 
-    // Pied de page légal
     doc.setFontSize(9);
-    doc.setTextColor(150);
+    doc.setTextColor(107, 114, 128);
     doc.text("Ce document doit impérativement accompagner la poche de sang et être retourné au CTS après la transfusion.", 105, 280, { align: 'center' });
 
-    // Téléchargement
     doc.save(`Bon_Délivrance_CTS_${demande.id}_${demande.patientNom.replace(/\s+/g, '_')}.pdf`);
   };
 
   const getBadgeStatut = (statut) => {
     switch(statut) {
-      case 'EN_ATTENTE': return <Chip label="En attente" sx={{ bgcolor: '#fff3e0', color: '#f39c12', fontWeight: 'bold' }} />;
-      case 'VALIDÉE': return <Chip label="Validée (Envoi en cours)" sx={{ bgcolor: '#e8f5e9', color: '#2ecc71', fontWeight: 'bold' }} />;
-      case 'REJETÉE': return <Chip label="Rejetée (Stock / Erreur)" color="error" sx={{ fontWeight: 'bold' }} />;
-      case 'TRANSFUSÉE': return <Chip label="Transfusion Terminée" sx={{ bgcolor: '#f5f6fa', color: '#7f8c8d', fontWeight: 'bold' }} />;
+      case 'EN_ATTENTE': return <Chip label="En attente" sx={{ bgcolor: '#fef3c7', color: '#d97706', fontWeight: 'bold' }} />;
+      case 'VALIDÉE': return <Chip label="Validée (Envoi en cours)" sx={{ bgcolor: '#d1fae5', color: '#059669', fontWeight: 'bold' }} />;
+      case 'REJETÉE': return <Chip label="Rejetée (Stock / Erreur)" sx={{ bgcolor: '#fee2e2', color: '#b91c1c', fontWeight: 'bold' }} />;
+      case 'TRANSFUSÉE': return <Chip label="Transfusion Terminée" sx={{ bgcolor: '#f3f4f6', color: '#4b5563', fontWeight: 'bold' }} />;
       default: return <Chip label={statut} />;
     }
   };
@@ -161,87 +164,102 @@ function ValidationDemandes() {
   const demandesEnAttente = toutesDemandes.filter(d => d.statut === 'EN_ATTENTE');
   const demandesHistorique = toutesDemandes.filter(d => d.statut !== 'EN_ATTENTE');
 
+  const historiqueFiltre = demandesHistorique.filter((d) => {
+    const recherche = termeRecherche.toLowerCase();
+    const nomPatient = d.patientNom ? d.patientNom.toLowerCase() : '';
+    const groupe = d.patientGroupe ? d.patientGroupe.toLowerCase() : '';
+    const numeroDemande = d.id ? String(d.id) : '';
+
+    return nomPatient.includes(recherche) || groupe.includes(recherche) || numeroDemande.includes(recherche);
+  });
+
   if (chargement) {
     return (
       <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', mt: 5, gap: 2 }}>
-        <CircularProgress size={30} color="error" />
-        <Typography>Chargement des données du Centre de Transfusion...</Typography>
+        <CircularProgress size={30} sx={{ color: '#2563eb' }} />
+        <Typography color="text.secondary" fontWeight="500">Synchronisation avec le Centre de Transfusion...</Typography>
       </Box>
     );
   }
 
   return (
     <Box sx={{ mt: 2, mb: 5 }}>
-      <Typography variant="h5" color="#2c3e50" fontWeight="bold" sx={{ mb: 3, display: 'flex', alignItems: 'center' }}>
-        <PriorityHighIcon sx={{ color: '#e74c3c', mr: 1, fontSize: 30 }} />
+      <Typography variant="h5" color="#111827" fontWeight="800" sx={{ mb: 4, display: 'flex', alignItems: 'center' }}>
+        <PriorityHighIcon sx={{ color: '#ef4444', mr: 1.5, fontSize: 32 }} />
         Gestion des Prescriptions Sanguines (CTS)
       </Typography>
 
-      <Paper elevation={1} sx={{ mb: 4, backgroundColor: '#ffffff', borderRadius: 2 }}>
-        <Tabs value={tabIndex} onChange={(e, newIdx) => setTabIndex(newIdx)} indicatorColor="error" textColor="inherit" variant="fullWidth">
-          <Tab icon={<AccessTimeIcon />} label={`Urgences à traiter (${demandesEnAttente.length})`} sx={{ fontWeight: 'bold', color: tabIndex === 0 ? '#e74c3c' : 'text.secondary' }} />
-          <Tab icon={<HistoryIcon />} label={`Registre de Traçabilité (${demandesHistorique.length})`} sx={{ fontWeight: 'bold', color: tabIndex === 1 ? '#e74c3c' : 'text.secondary' }} />
+      <Paper variant="outlined" sx={{ mb: 4, backgroundColor: '#ffffff', borderRadius: 2 }}>
+        <Tabs value={tabIndex} onChange={(e, newIdx) => setTabIndex(newIdx)} indicatorColor="primary" textColor="primary" variant="fullWidth">
+          <Tab icon={<AccessTimeIcon />} label={`Urgences à traiter (${demandesEnAttente.length})`} sx={{ fontWeight: 'bold' }} />
+          <Tab icon={<HistoryIcon />} label={`Registre de Traçabilité (${demandesHistorique.length})`} sx={{ fontWeight: 'bold' }} />
         </Tabs>
       </Paper>
 
-      {/* 🔴 ONGLET 1 : LES URGENCES (inchangé) */}
       {tabIndex === 0 && (
         demandesEnAttente.length === 0 ? (
-          <Paper elevation={1} sx={{ p: 4, textAlign: 'center', backgroundColor: '#f8f9fa', border: '1px dashed #bdc3c7' }}>
-            <Typography variant="h6" color="textSecondary">🎉 Aucune urgence signalée.</Typography>
-            <Typography color="textSecondary">Toutes les demandes des hôpitaux régionaux ont été traitées.</Typography>
+          <Paper variant="outlined" sx={{ p: 5, textAlign: 'center', backgroundColor: '#f9fafb', borderStyle: 'dashed', borderRadius: 3 }}>
+            <Typography variant="h6" color="#374151" fontWeight="bold">🎉 Aucune urgence signalée.</Typography>
+            <Typography color="text.secondary" mt={1}>Toutes les demandes des services hospitaliers ont été traitées.</Typography>
           </Paper>
         ) : (
-          <TableContainer component={Paper} elevation={4} sx={{ borderLeft: '5px solid #e74c3c' }}>
+          <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
             <Table sx={{ minWidth: 900 }}>
-              <TableHead sx={{ backgroundColor: '#fdf2e9' }}>
+              <TableHead sx={{ backgroundColor: '#f9fafb' }}>
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 'bold' }}>N°</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Médecin / Service</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold' }}>Patient Concerné</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', textAlign: 'center' }}>Produit Sanguin</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', textAlign: 'center' }}>Urgence</TableCell>
-                  <TableCell sx={{ fontWeight: 'bold', textAlign: 'center' }}>Décision</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563' }}>N°</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563' }}>Médecin / Service</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563' }}>Patient Concerné</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563', textAlign: 'center' }}>Produit Sanguin</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563', textAlign: 'center' }}>Urgence</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563', textAlign: 'center' }}>Décision</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
                 {demandesEnAttente.map((demande) => (
                   <TableRow key={demande.id} hover>
-                    <TableCell>#{demande.id}</TableCell>
+                    <TableCell sx={{ fontWeight: '600', color: '#6b7280' }}>#{demande.id}</TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <LocalHospitalIcon sx={{ color: '#2980b9', fontSize: 18 }} />
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                        <Avatar sx={{ bgcolor: '#eff6ff', color: '#2563eb', width: 32, height: 32 }}>
+                          <LocalHospitalIcon fontSize="small" />
+                        </Avatar>
                         <Box>
-                          <Typography variant="body2" fontWeight="bold" color="#2c3e50">{demande.medecinNom}</Typography>
-                          <Typography variant="caption" color="textSecondary">Service: {demande.service}</Typography>
+                          <Typography variant="body2" fontWeight="bold" color="#111827">{demande.medecinNom}</Typography>
+                          <Typography variant="caption" color="text.secondary">Service: {demande.service}</Typography>
                         </Box>
                       </Box>
                     </TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      <Typography variant="body2" fontWeight="bold">{demande.patientNom}</Typography>
+                      <Typography variant="body2" fontWeight="bold" color="#111827">{demande.patientNom}</Typography>
                       {demande.remarque && (
                         <Tooltip title={demande.remarque} arrow>
-                          <Chip icon={<WarningAmberIcon />} label="Note" size="small" variant="outlined" sx={{ mt: 0.5, cursor: 'help' }} />
+                          <Chip icon={<WarningAmberIcon />} label="Note clinique" size="small" variant="outlined" sx={{ mt: 0.5, cursor: 'help', borderColor: '#fcd34d', color: '#d97706' }} />
                         </Tooltip>
                       )}
                     </TableCell>
                     <TableCell sx={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                       <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <Typography variant="body2" fontWeight="bold" color="#34495e">{demande.typeProduit} ({demande.quantitePoches} poche(s))</Typography>
-                        <Chip label={demande.patientGroupe} size="small" color="error" sx={{ fontWeight: 'bold', mt: 0.5 }} />
+                        <Typography variant="body2" fontWeight="bold" color="#2563eb">{demande.typeProduit}</Typography>
+                        <Typography variant="caption" color="text.secondary" fontWeight="600">{demande.quantitePoches} poche(s)</Typography>
+                        <Chip label={demande.patientGroupe} size="small" sx={{ bgcolor: '#fee2e2', color: '#ef4444', fontWeight: 'bold', mt: 0.5, borderRadius: 1.5 }} />
                       </Box>
                     </TableCell>
                     <TableCell sx={{ textAlign: 'center' }}>
-                      <Chip label={demande.degreUrgence} size="small" sx={{ backgroundColor: demande.degreUrgence === 'VITALE' ? '#ffebee' : '#fff3e0', color: demande.degreUrgence === 'VITALE' ? '#c62828' : '#ef6c00', fontWeight: 'bold' }} />
+                      <Chip label={demande.degreUrgence} size="small" sx={{ backgroundColor: demande.degreUrgence === 'VITALE' ? '#fee2e2' : '#fef3c7', color: demande.degreUrgence === 'VITALE' ? '#b91c1c' : '#b45309', fontWeight: 'bold' }} />
                     </TableCell>
                     <TableCell sx={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                       {utilisateurConnecte.role === 'GESTIONNAIRE' ? (
                         <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center' }}>
-                          <Button variant="contained" size="small" startIcon={<AssignmentTurnedInIcon />} onClick={() => gererStatutDemande(demande.id, 'VALIDÉE')} sx={{ textTransform: 'none', fontWeight: 'bold', backgroundColor: '#27ae60' }}>Valider</Button>
-                          <Button variant="contained" size="small" startIcon={<CancelIcon />} onClick={() => gererStatutDemande(demande.id, 'REJETÉE')} sx={{ textTransform: 'none', fontWeight: 'bold', backgroundColor: '#c0392b' }}>Rejeter</Button>
+                          <Button variant="contained" size="small" startIcon={<AssignmentTurnedInIcon />} onClick={() => gererStatutDemande(demande.id, 'VALIDÉE')} sx={{ textTransform: 'none', fontWeight: 'bold', backgroundColor: '#10b981', '&:hover': { backgroundColor: '#059669' }, borderRadius: 1.5 }}>
+                            Valider
+                          </Button>
+                          <Button variant="contained" size="small" startIcon={<CancelIcon />} onClick={() => gererStatutDemande(demande.id, 'REJETÉE')} sx={{ textTransform: 'none', fontWeight: 'bold', backgroundColor: '#ef4444', '&:hover': { backgroundColor: '#dc2626' }, borderRadius: 1.5 }}>
+                            Rejeter
+                          </Button>
                         </Box>
                       ) : (
-                        <Chip label="Lecture Seule (Audit)" size="small" sx={{ backgroundColor: '#ecf0f1', color: '#7f8c8d', fontWeight: 'bold' }} />
+                        <Chip label="Lecture Seule (Audit)" size="small" variant="outlined" sx={{ color: '#6b7280', fontWeight: 'bold' }} />
                       )}
                     </TableCell>
                   </TableRow>
@@ -252,70 +270,96 @@ function ValidationDemandes() {
         )
       )}
 
-      {/* 🗄️ ONGLET 2 : LE REGISTRE DE TRAÇABILITÉ (Avec le bouton PDF !) */}
       {tabIndex === 1 && (
-        <TableContainer component={Paper} elevation={3} sx={{ borderRadius: 2 }}>
-          <Table sx={{ minWidth: 900 }}>
-            <TableHead sx={{ backgroundColor: '#f1f2f6' }}>
-              <TableRow>
-                <TableCell sx={{ fontWeight: 'bold' }}>N°</TableCell>
-                <TableCell sx={{ fontWeight: 'bold' }}>Prescripteur</TableCell>
-                <TableCell sx={{ fontWeight: 'bold' }}>Patient & Groupe</TableCell>
-                <TableCell sx={{ fontWeight: 'bold' }}>Produit Sanguin</TableCell>
-                <TableCell sx={{ fontWeight: 'bold', textAlign: 'center' }}>Quantité</TableCell>
-                <TableCell sx={{ fontWeight: 'bold', textAlign: 'center' }}>Statut Final</TableCell>
-                {/* 💡 Nouvelle colonne ajoutée */}
-                <TableCell sx={{ fontWeight: 'bold', textAlign: 'center' }}>Imprimer Bon</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {demandesHistorique.length === 0 ? (
+        <Box>
+          <TextField
+            fullWidth
+            variant="outlined"
+            placeholder="Rechercher par N° de demande, Nom du patient ou Groupe Sanguin (ex: O-)..."
+            value={termeRecherche}
+            onChange={(e) => setTermeRecherche(e.target.value)}
+            sx={{ mb: 3, backgroundColor: '#ffffff', borderRadius: 2, '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon color="action" />
+                </InputAdornment>
+              ),
+            }}
+          />
+
+          <TableContainer component={Paper} variant="outlined" sx={{ borderRadius: 2 }}>
+            <Table sx={{ minWidth: 900 }}>
+              <TableHead sx={{ backgroundColor: '#f9fafb' }}>
                 <TableRow>
-                  <TableCell colSpan={7} align="center" sx={{ py: 5, color: 'text.secondary', fontStyle: 'italic' }}>
-                    Le registre est vide. Aucune décision n'a été prise pour l'instant.
-                  </TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563' }}>N°</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563' }}>Prescripteur</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563' }}>Patient & Groupe</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563' }}>Produit Sanguin</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563', textAlign: 'center' }}>Quantité</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563', textAlign: 'center' }}>Statut Final</TableCell>
+                  <TableCell sx={{ fontWeight: 'bold', color: '#4b5563', textAlign: 'center' }}>Imprimer Bon</TableCell>
                 </TableRow>
-              ) : (
-                demandesHistorique.map((demande) => (
-                  <TableRow key={demande.id} hover>
-                    <TableCell>#{demande.id}</TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      <Typography variant="body2" fontWeight="bold">{demande.medecinNom}</Typography>
-                      <Typography variant="caption" color="textSecondary">{demande.service}</Typography>
-                    </TableCell>
-                    <TableCell sx={{ whiteSpace: 'nowrap' }}>
-                      <Typography variant="body2" fontWeight="bold">{demande.patientNom}</Typography>
-                      <Typography variant="caption" color="error" fontWeight="bold">Groupe: {demande.patientGroupe}</Typography>
-                    </TableCell>
-                    <TableCell>
-                      <Typography variant="body2" fontWeight="bold" color="#34495e">{demande.typeProduit}</Typography>
-                    </TableCell>
-                    <TableCell sx={{ textAlign: 'center' }}>{demande.quantitePoches} poche(s)</TableCell>
-                    <TableCell sx={{ textAlign: 'center' }}>
-                      {getBadgeStatut(demande.statut)}
-                    </TableCell>
-                    <TableCell sx={{ textAlign: 'center' }}>
-                      {/* 💡 Le bouton PDF pour imprimer le Bon de Délivrance */}
-                      {demande.statut !== 'REJETÉE' && (
-                        <Button
-                          variant="outlined"
-                          size="small"
-                          color="primary"
-                          startIcon={<PictureAsPdfIcon />}
-                          onClick={() => genererBonDélivrance(demande)}
-                          sx={{ fontWeight: 'bold' }}
-                        >
-                          BON CTS
-                        </Button>
-                      )}
+              </TableHead>
+              <TableBody>
+                {historiqueFiltre.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={7} align="center" sx={{ py: 5, color: 'text.secondary', fontStyle: 'italic' }}>
+                      {termeRecherche ? "Aucun document ne correspond à cette recherche." : "Le registre est vide. Aucune décision n'a été prise pour l'instant."}
                     </TableCell>
                   </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </TableContainer>
+                ) : (
+                  historiqueFiltre.map((demande) => (
+                    <TableRow key={demande.id} hover>
+                      <TableCell sx={{ fontWeight: '600', color: '#6b7280' }}>#{demande.id}</TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                        <Typography variant="body2" fontWeight="bold" color="#111827">{demande.medecinNom}</Typography>
+                        <Typography variant="caption" color="text.secondary">{demande.service}</Typography>
+                      </TableCell>
+                      <TableCell sx={{ whiteSpace: 'nowrap' }}>
+                        <Typography variant="body2" fontWeight="bold" color="#111827">{demande.patientNom}</Typography>
+                        <Chip label={demande.patientGroupe} size="small" sx={{ mt: 0.5, bgcolor: '#f3f4f6', color: '#ef4444', fontWeight: 'bold', borderRadius: 1.5 }} />
+                      </TableCell>
+                      <TableCell>
+                        <Typography variant="body2" fontWeight="bold" color="#2563eb">{demande.typeProduit}</Typography>
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center', fontWeight: '500' }}>{demande.quantitePoches} poche(s)</TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        {getBadgeStatut(demande.statut)}
+                      </TableCell>
+                      <TableCell sx={{ textAlign: 'center' }}>
+                        {demande.statut !== 'REJETÉE' && (
+                          <Button
+                            variant="outlined"
+                            size="small"
+                            color="primary"
+                            startIcon={<PictureAsPdfIcon />}
+                            onClick={() => genererBonDélivrance(demande)}
+                            sx={{ fontWeight: 'bold', borderRadius: 1.5 }}
+                          >
+                            BON CTS
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Box>
       )}
+
+      <Snackbar
+        open={toast.open}
+        autoHideDuration={4000}
+        onClose={handleCloseToast}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        <Alert onClose={handleCloseToast} severity={toast.severity} sx={{ width: '100%', fontWeight: 'bold', borderRadius: 2 }}>
+          {toast.message}
+        </Alert>
+      </Snackbar>
 
     </Box>
   );
